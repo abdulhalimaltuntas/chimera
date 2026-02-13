@@ -1,0 +1,121 @@
+/* Chimera TUI — Cyberpunk Dark Theme */
+
+Screen {
+    background: #0a0a0f;
+    color: #c0c0c0;
+}
+
+/* ── Layout ─────────────────────────────────────── */
+
+#main-container {
+    layout: horizontal;
+    height: 1fr;
+}
+
+/* ── Agent Panel (Left) ─────────────────────────── */
+
+AgentListWidget {
+    width: 38;
+    min-width: 32;
+    border: solid #00e5ff;
+    background: #0d0d1a;
+    padding: 0 1;
+}
+
+AgentListWidget #agent-header {
+    text-align: center;
+    color: #00e5ff;
+    text-style: bold;
+    padding: 1 0;
+    background: #0d0d1a;
+}
+
+AgentListWidget DataTable {
+    height: 1fr;
+    background: #0d0d1a;
+    scrollbar-color: #00e5ff;
+    scrollbar-color-hover: #00ffcc;
+    scrollbar-color-active: #ff00ff;
+}
+
+/* ── Console Panel (Middle) ─────────────────────── */
+
+ConsoleLogWidget {
+    width: 1fr;
+    border: solid #00e5ff;
+    background: #0d0d1a;
+    padding: 0 1;
+}
+
+ConsoleLogWidget #log-header {
+    text-align: center;
+    color: #00e5ff;
+    text-style: bold;
+    padding: 1 0;
+    background: #0d0d1a;
+}
+
+ConsoleLogWidget RichLog {
+    height: 1fr;
+    background: #0a0a0f;
+    color: #00ff41;
+    scrollbar-color: #00e5ff;
+    scrollbar-color-hover: #00ffcc;
+    scrollbar-color-active: #ff00ff;
+}
+
+/* ── Command Input (Bottom) ─────────────────────── */
+
+CommandInputWidget {
+    height: auto;
+    max-height: 5;
+    dock: bottom;
+    border-top: solid #ff00ff;
+    background: #0d0d1a;
+    padding: 0 1;
+}
+
+CommandInputWidget Input {
+    width: 100%;
+    border: none;
+    background: #0a0a0f;
+    color: #00ff41;
+}
+
+CommandInputWidget Input:focus {
+    border: tall #ff00ff;
+}
+
+/* ── Header ─────────────────────────────────────── */
+
+#chimera-header {
+    dock: top;
+    height: auto;
+    background: #0d0d1a;
+    color: #00e5ff;
+    text-align: center;
+    text-style: bold;
+    padding: 0;
+    border-bottom: solid #1a1a2e;
+}
+
+/* ── Footer / Status Bar ────────────────────────── */
+
+Footer {
+    background: #1a1a2e;
+    color: #888;
+}
+
+/* ── Toast Notifications ────────────────────────── */
+
+Toast {
+    background: #1a0a2e;
+    color: #ff00ff;
+    border: solid #ff00ff;
+}
+
+/* ── Scrollbars ─────────────────────────────────── */
+
+Scrollbar {
+    background: #0a0a0f;
+}
