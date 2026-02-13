@@ -1,14 +1,3 @@
-"""Command input widget — Bottom Panel.
-
-Provides a styled input area with a prompt for entering commands.
-Supported commands:
-  • list              — show connected agents
-  • interact <id>     — select an agent for interaction
-  • shell <cmd>       — send a shell command to the selected agent
-  • help              — display available commands
-  • exit / quit       — shutdown Chimera
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -20,8 +9,6 @@ from textual.containers import Vertical
 
 
 class CommandInputWidget(Vertical):
-    """Bottom panel — user command input."""
-
     DEFAULT_CSS = """
     CommandInputWidget {
         height: auto;
@@ -41,7 +28,6 @@ class CommandInputWidget(Vertical):
 
     @dataclass
     class CommandSubmitted(Message):
-        """Fired when the user submits a command."""
         command: str
 
     def compose(self) -> ComposeResult:

@@ -1,11 +1,3 @@
-// Package crypto provides AES-256-GCM encryption/decryption.
-//
-// Wire format (interoperable with the Python server):
-//
-//	nonce (12 bytes) || ciphertext || tag (16 bytes)
-//
-// The Go crypto/cipher AEAD interface appends the tag to ciphertext
-// automatically, matching the Python cryptography library behaviour.
 package crypto
 
 import (
@@ -17,12 +9,11 @@ import (
 )
 
 const (
-	KeySize   = 32 // AES-256
-	NonceSize = 12 // recommended for GCM
+	KeySize   = 32
+	NonceSize = 12
 	TagSize   = 16
 )
 
-// GenerateKey returns a cryptographically secure 256-bit key.
 func GenerateKey() ([]byte, error) {
 	key := make([]byte, KeySize)
 	if _, err := io.ReadFull(rand.Reader, key); err != nil {
@@ -31,8 +22,6 @@ func GenerateKey() ([]byte, error) {
 	return key, nil
 }
 
-// Encrypt encrypts plaintext with AES-256-GCM.
-// Returns nonce(12) || ciphertext || tag(16).
 func Encrypt(plaintext, key []byte) ([]byte, error) {
 	if len(key) != KeySize {
 		return nil, errors.New("crypto: key must be 32 bytes")
@@ -53,12 +42,10 @@ func Encrypt(plaintext, key []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	// Seal appends ciphertext+tag to the nonce prefix
 	sealed := gcm.Seal(nonce, nonce, plaintext, nil)
 	return sealed, nil
 }
 
-// Decrypt decrypts a blob produced by Encrypt.
 func Decrypt(blob, key []byte) ([]byte, error) {
 	if len(key) != KeySize {
 		return nil, errors.New("crypto: key must be 32 bytes")

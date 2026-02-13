@@ -1,11 +1,3 @@
-// Package stego provides LSB steganography encoding/decoding.
-//
-// The algorithm embeds data into the least-significant bits of
-// each RGB channel in an image. A 32-bit big-endian length header
-// is written first so the extractor knows the payload size.
-//
-// This implementation mirrors the Python server's stego.py exactly
-// for interoperability.
 package stego
 
 import (
@@ -18,14 +10,12 @@ import (
 	"io"
 )
 
-// Capacity returns the maximum payload in bytes for img.
 func Capacity(img image.Image) int {
 	bounds := img.Bounds()
-	totalBits := bounds.Dx() * bounds.Dy() * 3 // 1 bit per R/G/B channel
-	return (totalBits - 32) / 8                // subtract 32-bit header
+	totalBits := bounds.Dx() * bounds.Dy() * 3
+	return (totalBits - 32) / 8
 }
 
-// Embed hides data in the LSBs of img and returns a new NRGBA image.
 func Embed(img image.Image, data []byte) (*image.NRGBA, error) {
 	maxBytes := Capacity(img)
 	if len(data) > maxBytes {
@@ -36,7 +26,6 @@ func Embed(img image.Image, data []byte) (*image.NRGBA, error) {
 	dst := image.NewNRGBA(bounds)
 	draw.Draw(dst, bounds, img, bounds.Min, draw.Src)
 
-	// Build bitstream: 32-bit BE length + payload
 	header := make([]byte, 4)
 	binary.BigEndian.PutUint32(header, uint32(len(data)))
 	bits := bytesToBits(append(header, data...))
@@ -66,11 +55,9 @@ func Embed(img image.Image, data []byte) (*image.NRGBA, error) {
 	return dst, nil
 }
 
-// Extract reads a hidden payload from a stego image.
 func Extract(img image.Image) ([]byte, error) {
 	bounds := img.Bounds()
 
-	// First pass: extract 32-bit length header
 	headerBits := make([]uint8, 0, 32)
 	bitIdx := 0
 
@@ -121,17 +108,13 @@ func Extract(img image.Image) ([]byte, error) {
 	return bitsToBytes(payloadBits), nil
 }
 
-// EncodePNG writes img as PNG to w.
 func EncodePNG(w io.Writer, img image.Image) error {
 	return png.Encode(w, img)
 }
 
-// DecodePNG reads a PNG image from r.
 func DecodePNG(r io.Reader) (image.Image, error) {
 	return png.Decode(r)
 }
-
-// ── helpers ──────────────────────────────────────────────────────────
 
 func bytesToBits(data []byte) []uint8 {
 	bits := make([]uint8, 0, len(data)*8)

@@ -1,5 +1,3 @@
-"""ASCII art banner and startup animation for Chimera."""
-
 from __future__ import annotations
 
 CHIMERA_BANNER = r"""

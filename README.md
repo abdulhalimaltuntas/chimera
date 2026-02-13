@@ -14,7 +14,7 @@ A terminal-based cybersecurity research dashboard for detection and analysis of 
 │  ┌──────────┐  ┌───────────────────────────────────┐    │
 │  │  AGENTS  │  │  CONSOLE / LOGS                   │    │
 │  │  (list)  │  │  (matrix-style scrolling)         │    │
-│  │          │  │                                    │    │
+│  │          │  │                                   │    │
 │  │  ● host1 │  │  12:34:56  SESSION  🔥 New session│    │
 │  │  ○ host2 │  │  12:34:57  CMD     📤 Task sent   │    │
 │  └──────────┘  └───────────────────────────────────┘    │

@@ -1,11 +1,3 @@
-"""Agent list widget — Left Panel.
-
-Displays active agents in a DataTable with live status indicators:
-  • Green  = online  (last_seen < 30 s)
-  • Gray   = offline
-  • Blink  = new     (first_seen < 10 s)
-"""
-
 from __future__ import annotations
 
 from textual.app import ComposeResult
@@ -18,8 +10,6 @@ from chimera.database import AgentRecord
 
 
 class AgentListWidget(Vertical):
-    """Left panel showing connected agents."""
-
     DEFAULT_CSS = """
     AgentListWidget {
         width: 38;
@@ -51,7 +41,6 @@ class AgentListWidget(Vertical):
         yield table
 
     def watch_agents(self, agents: list[AgentRecord]) -> None:
-        """Rebuild the table when agents list updates."""
         table: DataTable = self.query_one("#agent-table", DataTable)
         table.clear()
         for agent in agents:

@@ -1,9 +1,3 @@
-"""Console / log viewer widget — Middle Panel.
-
-Displays system events, command output, and stego activity in a
-Rich-styled scrolling log with timestamps and severity coloring.
-"""
-
 from __future__ import annotations
 
 import time
@@ -26,8 +20,6 @@ _SEVERITY_STYLES = {
 
 
 class ConsoleLogWidget(Vertical):
-    """Middle panel — matrix-style scrolling log."""
-
     DEFAULT_CSS = """
     ConsoleLogWidget {
         width: 1fr;
@@ -67,7 +59,6 @@ class ConsoleLogWidget(Vertical):
         message: str,
         severity: str = "info",
     ) -> None:
-        """Append a timestamped log entry."""
         log_widget: RichLog = self.query_one("#console-log", RichLog)
         ts = datetime.now().strftime("%H:%M:%S")
         style = _SEVERITY_STYLES.get(severity, "white")

@@ -1,15 +1,3 @@
-"""Chimera — Main Textual Application.
-
-Assembles the three-panel TUI dashboard:
-  ┌─────────────┬──────────────────────────┐
-  │  AGENTS     │  CONSOLE / LOGS          │
-  │  (left)     │  (middle)                │
-  │             │                          │
-  ├─────────────┴──────────────────────────┤
-  │  chimera>  command input  (bottom)     │
-  └────────────────────────────────────────┘
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -23,6 +11,7 @@ from textual.timer import Timer
 from rich.text import Text
 
 from chimera.banner import CHIMERA_BANNER, CHIMERA_BANNER_LINES, SUBTITLE_LINES
+from chimera.config import ServerConfig
 from chimera.database import Database
 from chimera.http_server import C2Server, generate_carrier_image
 from chimera.widgets.agent_list import AgentListWidget
@@ -34,8 +23,6 @@ CSS_PATH = Path(__file__).parent / "theme.tcss"
 
 
 class ChimeraApp(App):
-    """Steganography C2 Research Dashboard."""
-
     TITLE = "CHIMERA"
     SUB_TITLE = "Steganography C2 Dashboard"
     CSS_PATH = CSS_PATH
@@ -45,16 +32,13 @@ class ChimeraApp(App):
         ("ctrl+l", "clear_log", "Clear Log"),
     ]
 
-    def __init__(self, host: str = "0.0.0.0", port: int = 8443) -> None:
+    def __init__(self, config: ServerConfig | None = None) -> None:
         super().__init__()
-        self.db = Database()
-        self._host = host
-        self._port = port
+        self._config = config or ServerConfig()
+        self.db = Database(path=self._config.db_path)
         self._server: C2Server | None = None
         self._selected_agent: str | None = None
         self._refresh_timer: Timer | None = None
-
-    # ── Layout ───────────────────────────────────────────────────────
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -65,32 +49,27 @@ class ChimeraApp(App):
         yield CommandInputWidget()
         yield Footer()
 
-    # ── Lifecycle ────────────────────────────────────────────────────
-
     async def on_mount(self) -> None:
-        # Show startup animation
         await self._play_banner()
 
-        # Ensure carrier image exists
         generate_carrier_image()
 
-        # Connect database
         await self.db.connect()
 
-        # Start C2 server
         self._server = C2Server(
             db=self.db,
-            host=self._host,
-            port=self._port,
+            host=self._config.host,
+            port=self._config.port,
+            key=self._config.key,
+            config=self._config,
             on_event=self._on_server_event,
         )
         await self._server.start()
 
-        self._log("info", f"C2 server started on [bold]{self._host}:{self._port}[/bold]")
+        self._log("info", f"C2 server started on [bold]{self._config.host}:{self._config.port}[/bold]")
         self._log("info", "Waiting for agents…")
         self._log("info", "Type [bold cyan]help[/bold cyan] for available commands")
 
-        # Auto-refresh agent list every 2 seconds
         self._refresh_timer = self.set_interval(2.0, self._refresh_agents)
 
     async def on_unmount(self) -> None:
@@ -100,10 +79,7 @@ class ChimeraApp(App):
             await self._server.stop()
         await self.db.close()
 
-    # ── Banner Animation ─────────────────────────────────────────────
-
     async def _play_banner(self) -> None:
-        """Display the ASCII banner with a line-by-line reveal."""
         header: Static = self.query_one("#chimera-header", Static)
         lines: list[str] = []
 
@@ -119,10 +95,7 @@ class ChimeraApp(App):
 
         await asyncio.sleep(0.5)
 
-    # ── Server Event Handler ─────────────────────────────────────────
-
     async def _on_server_event(self, event: str, data: dict[str, Any]) -> None:
-        """Called by the C2 server when something happens."""
         if event == "new_session":
             self._log(
                 "session",
@@ -138,7 +111,7 @@ class ChimeraApp(App):
             await self._refresh_agents()
 
         elif event == "heartbeat":
-            pass  # silent, handled by periodic refresh
+            pass
 
         elif event == "task_sent":
             self._log(
@@ -153,8 +126,6 @@ class ChimeraApp(App):
                 f"📥 Result from [bold]{data['agent_id'][:8]}…[/bold]:",
             )
             self._log("info", data.get("output", "(empty)"))
-
-    # ── Command Handling ─────────────────────────────────────────────
 
     async def on_command_input_widget_command_submitted(
         self,
@@ -202,7 +173,6 @@ class ChimeraApp(App):
         if not agent_id:
             self._log("warn", "Usage: interact <agent-id>")
             return
-        # Allow partial ID match
         agents = await self.db.get_all_agents()
         matches = [a for a in agents if a.id.startswith(agent_id)]
         if len(matches) == 0:
@@ -230,8 +200,6 @@ class ChimeraApp(App):
             f"⏳ Queued command #{cmd_id} for "
             f"[bold]{self._selected_agent[:8]}…[/bold]: {command}",
         )
-
-    # ── Helpers ──────────────────────────────────────────────────────
 
     async def _refresh_agents(self) -> None:
         agents = await self.db.get_all_agents()

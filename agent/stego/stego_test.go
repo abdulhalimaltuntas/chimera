@@ -47,7 +47,6 @@ func TestCapacity(t *testing.T) {
 	if cap <= 0 {
 		t.Fatalf("capacity should be positive, got %d", cap)
 	}
-	// 100*100*3 bits = 30000, minus 32 header = 29968, /8 = 3746 bytes
 	expected := (100*100*3 - 32) / 8
 	if cap != expected {
 		t.Fatalf("capacity: got %d, want %d", cap, expected)
@@ -55,7 +54,7 @@ func TestCapacity(t *testing.T) {
 }
 
 func TestOverflow(t *testing.T) {
-	img := makeTestImage(10, 10) // tiny image
+	img := makeTestImage(10, 10)
 	bigPayload := make([]byte, 1000)
 	_, err := Embed(img, bigPayload)
 	if err == nil {
@@ -87,7 +86,6 @@ func TestPNGRoundtrip(t *testing.T) {
 		t.Fatalf("Embed: %v", err)
 	}
 
-	// Encode to PNG and decode back
 	var buf bytes.Buffer
 	if err := EncodePNG(&buf, stegoImg); err != nil {
 		t.Fatalf("EncodePNG: %v", err)
