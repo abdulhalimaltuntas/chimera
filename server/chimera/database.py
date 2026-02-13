@@ -10,37 +10,6 @@ import aiosqlite
 
 DB_PATH = Path(__file__).resolve().parent.parent / "chimera.db"
 
-SCHEMA = """\
-CREATE TABLE IF NOT EXISTS agents (
-    id         TEXT PRIMARY KEY,
-    hostname   TEXT NOT NULL,
-    ip         TEXT NOT NULL,
-    os         TEXT NOT NULL DEFAULT 'unknown',
-    first_seen REAL NOT NULL,
-    last_seen  REAL NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS command_queue (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    agent_id        TEXT NOT NULL REFERENCES agents(id),
-    command         TEXT NOT NULL,
-    idempotency_key TEXT UNIQUE,
-    status          TEXT NOT NULL DEFAULT 'PENDING',
-    created         REAL NOT NULL,
-    dispatched_at   REAL,
-    lease_expires   REAL,
-    completed_at    REAL,
-    attempt_count   INTEGER NOT NULL DEFAULT 0,
-    output          TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_queue_agent_status
-    ON command_queue(agent_id, status, created);
-
-CREATE INDEX IF NOT EXISTS idx_queue_lease
-    ON command_queue(status, lease_expires);
-"""
-
 
 class TaskStatus(str, enum.Enum):
     PENDING = "PENDING"
@@ -95,9 +64,44 @@ class Database:
         self._db = await aiosqlite.connect(str(self._path))
         self._db.row_factory = aiosqlite.Row
         await self._db.execute("PRAGMA journal_mode=WAL")
+        await self._db.execute("PRAGMA synchronous=NORMAL")
+        await self._db.execute("PRAGMA cache_size=-64000") # 64MB cache
+        await self._db.execute("PRAGMA foreign_keys=ON")
         await self._db.execute("PRAGMA busy_timeout=5000")
-        await self._db.executescript(SCHEMA)
-        await self._db.commit()
+        
+        await self._migrate()
+        
+    async def _migrate(self) -> None:
+        assert self._db is not None
+        await self._db.execute(
+            "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at REAL)"
+        )
+        
+        async with self._db.execute("SELECT MAX(version) FROM schema_version") as cursor:
+            row = await cursor.fetchone()
+            current_version = row[0] if row and row[0] is not None else 0
+            
+        migrations_dir = Path(__file__).resolve().parent / "migrations"
+        if not migrations_dir.exists():
+            return
+            
+        migration_files = sorted(migrations_dir.glob("*.sql"))
+        
+        for file_path in migration_files:
+            try:
+                version = int(file_path.name.split("_")[0])
+            except ValueError:
+                continue
+                
+            if version > current_version:
+                print(f"Applying migration {file_path.name}...")
+                sql = file_path.read_text()
+                await self._db.executescript(sql)
+                await self._db.execute(
+                    "INSERT INTO schema_version (version, applied_at) VALUES (?, ?)",
+                    (version, time.time())
+                )
+                await self._db.commit()
 
     async def close(self) -> None:
         if self._db:
@@ -173,7 +177,7 @@ class Database:
             (agent_id, command, idempotency_key, TaskStatus.PENDING.value, time.time()),
         )
         await self._db.commit()
-        return cursor.lastrowid  # type: ignore[return-value]
+        return cursor.lastrowid
 
     async def lease_command(
         self,

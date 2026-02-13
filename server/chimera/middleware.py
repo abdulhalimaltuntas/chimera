@@ -68,9 +68,19 @@ class RateLimiter:
         self._buckets: dict[str, TokenBucket] = {}
 
     def allow(self, client_ip: str) -> bool:
+        now = time.time()
         if client_ip not in self._buckets:
             self._buckets[client_ip] = TokenBucket(rate=self._rps, capacity=self._burst)
+        
+        if len(self._buckets) > 10000:
+            self._cleanup_stale(now)
+
         return self._buckets[client_ip].consume()
+
+    def _cleanup_stale(self, now: float, ttl: float = 3600.0) -> None:
+        stale = [ip for ip, b in self._buckets.items() if now - b.last_refill > ttl]
+        for ip in stale:
+            del self._buckets[ip]
 
 
 def rate_limit_middleware(rate_limiter: RateLimiter) -> web.middleware:
@@ -80,6 +90,19 @@ def rate_limit_middleware(rate_limiter: RateLimiter) -> web.middleware:
         if not rate_limiter.allow(client_ip):
             logger.warning("rate_limited client=%s path=%s", client_ip, request.path)
             return web.Response(status=429, text="Too Many Requests")
+        return await handler(request)
+    return middleware
+
+
+def payload_size_middleware(max_bytes: int) -> web.middleware:
+    @web.middleware
+    async def middleware(request: web.Request, handler):
+        if request.content_length is not None and request.content_length > max_bytes:
+            logger.warning(
+                "payload_too_large client=%s size=%d max=%d", 
+                request.remote, request.content_length, max_bytes
+            )
+            return web.Response(status=413, text="Payload Too Large")
         return await handler(request)
     return middleware
 

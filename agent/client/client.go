@@ -3,13 +3,17 @@ package client
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
 	"io"
+	"log"
 	"net/http"
+	"os"
 	"time"
 
 	agentcrypto "chimera-agent/crypto"
@@ -17,11 +21,16 @@ import (
 )
 
 type Config struct {
-	ServerURL   string
-	AgentID     string
-	Key         []byte
+	ServerURL string
+	AgentID   string
+	Key       []byte
+	KeyPrev   []byte
+
 	BeaconSleep time.Duration
 	HTTPClient  *http.Client
+	CACert      string
+	Cert        string
+	KeyFile     string
 }
 
 type Client struct {
@@ -31,7 +40,45 @@ type Client struct {
 
 func New(cfg Config) *Client {
 	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = &http.Client{Timeout: 30 * time.Second}
+		transport := &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          100,
+			IdleConnTimeout:       90 * time.Second,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+		}
+
+		if cfg.CACert != "" {
+			caCert, err := os.ReadFile(cfg.CACert)
+			if err != nil {
+				log.Printf("WARNING: Failed to read CA cert: %v", err)
+			} else {
+				caCertPool := x509.NewCertPool()
+				caCertPool.AppendCertsFromPEM(caCert)
+
+				tlsConfig := &tls.Config{
+					RootCAs: caCertPool,
+				}
+
+				if cfg.Cert != "" && cfg.KeyFile != "" {
+					cert, err := tls.LoadX509KeyPair(cfg.Cert, cfg.KeyFile)
+					if err != nil {
+						log.Printf("WARNING: Failed to load client keypair: %v", err)
+					} else {
+						tlsConfig.Certificates = []tls.Certificate{cert}
+						log.Println("[*] mTLS enabled")
+					}
+				}
+
+				transport.TLSClientConfig = tlsConfig
+			}
+		}
+
+		cfg.HTTPClient = &http.Client{
+			Timeout:   30 * time.Second,
+			Transport: transport,
+		}
 	}
 	c := &Client{cfg: cfg}
 	c.carrier = generateCarrier()
@@ -166,7 +213,7 @@ func (c *Client) FetchTask() (*Task, error) {
 		return nil, fmt.Errorf("fetch task extract: %w", err)
 	}
 
-	decrypted, err := agentcrypto.Decrypt(encrypted, c.cfg.Key)
+	decrypted, err := agentcrypto.Decrypt(encrypted, c.cfg.Key, c.cfg.KeyPrev)
 	if err != nil {
 		return nil, fmt.Errorf("fetch task decrypt: %w", err)
 	}

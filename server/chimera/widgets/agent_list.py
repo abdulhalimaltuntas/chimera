@@ -19,7 +19,7 @@ class AgentListWidget(Vertical):
         padding: 0 1;
     }
 
-    AgentListWidget #agent-header {
+    AgentListWidget
         width: 100%;
         text-align: center;
         color: $text;

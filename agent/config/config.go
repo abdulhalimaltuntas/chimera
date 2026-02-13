@@ -14,7 +14,11 @@ const (
 type Config struct {
 	ServerURL string
 	Key       []byte
+	KeyPrev   []byte
 	Interval  time.Duration
+	CACert    string
+	Cert      string
+	KeyFile   string
 }
 
 func Load() (*Config, error) {
@@ -29,6 +33,14 @@ func Load() (*Config, error) {
 	}
 	if len(key) != KeySize {
 		return nil, fmt.Errorf("CHIMERA_KEY must be 64 hex chars (32 bytes), got %d bytes", len(key))
+	}
+
+	var keyPrev []byte
+	if keyPrevHex := os.Getenv("CHIMERA_KEY_PREV"); keyPrevHex != "" {
+		kp, err := hex.DecodeString(keyPrevHex)
+		if err == nil && len(kp) == KeySize {
+			keyPrev = kp
+		}
 	}
 
 	serverURL := os.Getenv("CHIMERA_SERVER")
@@ -48,6 +60,10 @@ func Load() (*Config, error) {
 	return &Config{
 		ServerURL: serverURL,
 		Key:       key,
+		KeyPrev:   keyPrev,
 		Interval:  interval,
+		CACert:    os.Getenv("CHIMERA_CA_CERT"),
+		Cert:      os.Getenv("CHIMERA_CLIENT_CERT"),
+		KeyFile:   os.Getenv("CHIMERA_CLIENT_KEY"),
 	}, nil
 }

@@ -16,7 +16,10 @@ from chimera.database import Database
 from chimera.http_server import C2Server, generate_carrier_image
 from chimera.widgets.agent_list import AgentListWidget
 from chimera.widgets.console_log import ConsoleLogWidget
+from chimera.widgets.agent_list import AgentListWidget
+from chimera.widgets.console_log import ConsoleLogWidget
 from chimera.widgets.command_input import CommandInputWidget
+from chimera.policy import CommandPolicy
 
 
 CSS_PATH = Path(__file__).parent / "theme.tcss"
@@ -39,6 +42,11 @@ class ChimeraApp(App):
         self._server: C2Server | None = None
         self._selected_agent: str | None = None
         self._refresh_timer: Timer | None = None
+        self._policy = CommandPolicy(
+            allowlist=self._config.command_allowlist,
+            denylist=self._config.command_denylist,
+            max_output_bytes=self._config.max_output_bytes,
+        )
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -191,9 +199,16 @@ class ChimeraApp(App):
         if not command:
             self._log("warn", "Usage: shell <command>")
             return
+        
         if self._selected_agent is None:
             self._log("warn", "No agent selected. Use: interact <id>")
             return
+        
+        policy_result = self._policy.evaluate(command)
+        if not policy_result.allowed:
+            self._log("error", f"Command denied: {policy_result.reason}")
+            return
+
         cmd_id = await self.db.enqueue_command(self._selected_agent, command)
         self._log(
             "cmd",

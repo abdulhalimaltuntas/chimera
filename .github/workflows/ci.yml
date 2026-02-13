@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python (Lint + Test)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        working-directory: server
+        run: |
+          pip install -e ".[dev]"
+          pip install ruff mypy
+
+      - name: Lint
+        working-directory: server
+        run: ruff check chimera/
+
+      - name: Format check
+        working-directory: server
+        run: ruff format --check chimera/
+
+      - name: Type check
+        working-directory: server
+        run: mypy chimera/ --ignore-missing-imports
+
+      - name: Test
+        working-directory: server
+        env:
+          CHIMERA_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        run: python -m pytest tests/ -v --tb=short
+
+  go:
+    name: Go (Lint + Test)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go-version: ["1.21", "1.22"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go-version }}
+
+      - name: Download modules
+        working-directory: agent
+        run: go mod download
+
+      - name: Vet
+        working-directory: agent
+        run: go vet ./...
+
+      - name: Test
+        working-directory: agent
+        run: go test ./... -v -race -count=1
+
+      - name: Build
+        working-directory: agent
+        run: go build -o /dev/null .
+
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for hardcoded secrets
+        run: |
+          if grep -rn "ChimeraDefault" --include="*.py" --include="*.go" .; then
+            echo "FATAL: Hardcoded secrets found"
+            exit 1
+          fi
+          echo "No hardcoded secrets found"
+
+      - name: Check for comments in source
+        run: |
+          COMMENT_COUNT=$(grep -rn "^[[:space:]]*#[^!]" server/chimera/ --include="*.py" | grep -v "__pycache__" | wc -l)
+          if [ "$COMMENT_COUNT" -gt 0 ]; then
+            echo "WARNING: Found $COMMENT_COUNT comment lines in Python source"
+            grep -rn "^[[:space:]]*#[^!]" server/chimera/ --include="*.py" | grep -v "__pycache__" | head -20
+          fi

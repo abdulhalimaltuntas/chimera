@@ -28,7 +28,7 @@ class ConsoleLogWidget(Vertical):
         padding: 0 1;
     }
 
-    ConsoleLogWidget #log-header {
+    ConsoleLogWidget
         width: 100%;
         text-align: center;
         color: $text;
