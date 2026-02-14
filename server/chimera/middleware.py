@@ -10,33 +10,7 @@ from aiohttp import web
 logger = logging.getLogger("chimera.middleware")
 
 
-class NonceCache:
-    def __init__(self, max_size: int = 10000) -> None:
-        self._cache: OrderedDict[str, float] = OrderedDict()
-        self._max_size = max_size
 
-    def seen(self, nonce: str) -> bool:
-        if not nonce:
-            return False
-        return nonce in self._cache
-
-    def add(self, nonce: str) -> None:
-        if not nonce:
-            return
-        if nonce in self._cache:
-            return
-        self._cache[nonce] = time.time()
-        while len(self._cache) > self._max_size:
-            self._cache.popitem(last=False)
-
-    def evict_expired(self, window_s: int = 30) -> None:
-        cutoff = time.time() - window_s
-        while self._cache:
-            oldest_key = next(iter(self._cache))
-            if self._cache[oldest_key] < cutoff:
-                self._cache.popitem(last=False)
-            else:
-                break
 
 
 @dataclass

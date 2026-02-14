@@ -1,0 +1,7 @@
+[server]
+host = 0.0.0.0
+port = 8443
+ca_cert = certs/ca.crt
+server_cert = certs/server.crt
+server_key = certs/server.key
+require_mtls = true

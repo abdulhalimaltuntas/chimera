@@ -8,7 +8,7 @@ from typing import Optional
 
 import aiosqlite
 
-DB_PATH = Path(__file__).resolve().parent.parent / "chimera.db"
+DB_PATH = Path(__file__).resolve().parent.parent.parent / "chimera.db"
 
 
 class TaskStatus(str, enum.Enum):

@@ -14,34 +14,6 @@ def _require_env(name: str) -> str:
     return value
 
 
-def _load_key_from_env() -> bytes:
-    hex_key = _require_env("CHIMERA_KEY")
-    try:
-        key = bytes.fromhex(hex_key)
-    except ValueError:
-        print("FATAL: CHIMERA_KEY must be valid hex", file=sys.stderr)
-        sys.exit(1)
-    if len(key) != 32:
-        print("FATAL: CHIMERA_KEY must be 64 hex chars (32 bytes)", file=sys.stderr)
-        sys.exit(1)
-    return key
-
-
-def _load_key_prev_from_env() -> bytes | None:
-    hex_key = os.environ.get("CHIMERA_KEY_PREV", "")
-    if not hex_key:
-        return None
-    try:
-        key = bytes.fromhex(hex_key)
-    except ValueError:
-        print("WARNING: CHIMERA_KEY_PREV is invalid hex — ignoring", file=sys.stderr)
-        return None
-    if len(key) != 32:
-        print("WARNING: CHIMERA_KEY_PREV must be 32 bytes — ignoring", file=sys.stderr)
-        return None
-    return key
-
-
 @dataclass(frozen=True)
 class ServerConfig:
     host: str = field(default_factory=lambda: os.environ.get("CHIMERA_HOST", "0.0.0.0"))
@@ -50,12 +22,9 @@ class ServerConfig:
         "CHIMERA_DB_PATH",
         str(Path(__file__).resolve().parent.parent / "chimera.db"),
     )))
-    key: bytes = field(default_factory=_load_key_from_env)
-    key_prev: bytes | None = field(default_factory=_load_key_prev_from_env)
     lease_timeout_s: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_LEASE_TIMEOUT_S", "30")))
     max_attempts: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_MAX_ATTEMPTS", "3")))
     rate_limit_rps: float = field(default_factory=lambda: float(os.environ.get("CHIMERA_RATE_LIMIT_RPS", "60")))
-    replay_window_s: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_REPLAY_WINDOW_S", "30")))
     nonce_cache_size: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_NONCE_CACHE_SIZE", "10000")))
     max_payload_bytes: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_MAX_PAYLOAD_BYTES", "1048576")))
     max_output_bytes: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_MAX_OUTPUT_BYTES", "524288")))

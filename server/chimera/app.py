@@ -68,7 +68,6 @@ class ChimeraApp(App):
             db=self.db,
             host=self._config.host,
             port=self._config.port,
-            key=self._config.key,
             config=self._config,
             on_event=self._on_server_event,
         )

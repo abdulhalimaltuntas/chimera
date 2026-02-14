@@ -2,7 +2,7 @@ package worker
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"time"
 
 	"chimera-agent/client"
@@ -66,28 +66,28 @@ func (w *Worker) checkTask(ctx context.Context) bool {
 	// 1. Fetch Task
 	task, err := w.client.FetchTask()
 	if err != nil {
-		log.Printf("[Worker] Fetch error: %v", err)
+		slog.Error("Worker fetch error", "error", err)
 		return false
 	}
 	if task == nil {
 		return false
 	}
 
-	log.Printf("[Worker] Received task %d: %s", task.CmdID, task.Command)
+	slog.Info("Received task", "cmd_id", task.CmdID, "command", task.Command)
 
 	// 2. Ack Task
 	if err := w.client.AckTask(task.CmdID); err != nil {
-		log.Printf("[Worker] Failed to ACK task %d: %v", task.CmdID, err)
+		slog.Error("Worker failed to ACK task", "cmd_id", task.CmdID, "error", err)
 		// We could continue, but server might re-dispatch. Let's continue carefully.
 	} else {
-		log.Printf("[Worker] ACK sent for task %d", task.CmdID)
+		slog.Debug("ACK sent", "cmd_id", task.CmdID)
 	}
 
 	// 3. Start Task (Signal Execution)
 	if err := w.client.StartTask(task.CmdID); err != nil {
-		log.Printf("[Worker] Failed to signal START task %d: %v", task.CmdID, err)
+		slog.Error("Worker failed to signal START task", "cmd_id", task.CmdID, "error", err)
 	} else {
-		log.Printf("[Worker] START sent for task %d", task.CmdID)
+		slog.Debug("START sent", "cmd_id", task.CmdID)
 	}
 
 	// 4. Execute
@@ -95,9 +95,9 @@ func (w *Worker) checkTask(ctx context.Context) bool {
 
 	// 5. Send Result
 	if err := w.client.SendResult(task.CmdID, result.Output); err != nil {
-		log.Printf("[Worker] Failed to send result for task %d: %v", task.CmdID, err)
+		slog.Error("Worker failed to send result", "cmd_id", task.CmdID, "error", err)
 	} else {
-		log.Printf("[Worker] Result sent for task %d", task.CmdID)
+		slog.Info("Result sent", "cmd_id", task.CmdID)
 	}
 
 	return true

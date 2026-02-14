@@ -2,7 +2,7 @@ package beacon
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"os"
 	"runtime"
 	"time"
@@ -26,7 +26,7 @@ func New(c *client.Client, cfg *config.Config, id string) *Beacon {
 }
 
 func (b *Beacon) Run(ctx context.Context) {
-	ticker := time.NewTicker(b.cfg.Interval)
+	ticker := time.NewTicker(b.cfg.BeaconInterval)
 	defer ticker.Stop()
 
 	hostname, _ := os.Hostname()
@@ -47,8 +47,8 @@ func (b *Beacon) Run(ctx context.Context) {
 
 func (b *Beacon) send(hostname, osInfo string) {
 	if err := b.client.Beacon(hostname, osInfo); err != nil {
-		log.Printf("[Beacon] Error: %v", err)
+		slog.Error("Beacon failed", "error", err)
 	} else {
-		log.Printf("[Beacon] Sent")
+		slog.Debug("Beacon sent", "hostname", hostname)
 	}
 }

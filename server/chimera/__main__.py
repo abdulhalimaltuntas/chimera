@@ -40,7 +40,6 @@ def main() -> None:
         "host": args.host if args.host else config.host,
         "port": args.port if args.port else config.port,
         "db_path": config.db_path,
-        "key": config.key,
         # ... other config fields passed through
     }
     # Update config object with overrides
@@ -54,7 +53,6 @@ def main() -> None:
                 db=db,
                 host=config.host,
                 port=config.port,
-                key=config.key,
                 config=config,
             )
             await server.start()
