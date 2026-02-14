@@ -3,7 +3,7 @@ from __future__ import annotations
 import io
 import json
 import logging
-from typing import Any
+from typing import Any, Optional
 
 from aiohttp import web
 from PIL import Image
@@ -38,11 +38,16 @@ class APIHandler:
 
     def _check_replay(self, nonce: str, timestamp_ms: int) -> Optional[web.Response]:
         if not nonce:
-            return None
+            return web.Response(status=400, text="Protocol violation: Nonce required (v1+)")
+            
         if not validate_timestamp(timestamp_ms, self._replay_window_s):
+            logger.warning("replay_rejected reason=timestamp delta=%d", timestamp_ms)
             return web.Response(status=403, text="Request timestamp outside allowed window")
+            
         if self._nonce_cache.seen(nonce):
+            logger.warning("replay_rejected reason=nonce_reuse nonce=%s", nonce)
             return web.Response(status=403, text="Duplicate nonce — replay rejected")
+            
         self._nonce_cache.add(nonce)
         self._nonce_cache.evict_expired(self._replay_window_s)
         return None
@@ -54,10 +59,19 @@ class APIHandler:
             
         decrypted = crypto.decrypt(encrypted, self._key, fallback_keys=fallback_keys)
         version, payload, nonce = parse_legacy_or_v1(decrypted)
+        
+        # STRICT ENFORCEMENT: Reject Legacy (version 0)
+        if version < 1:
+            raise ValueError("Protocol violation: Legacy (v0) clients are not supported. Upgrade agent.")
+            
         timestamp_ms = 0
         if version >= 1:
-            raw = json.loads(decrypted)
-            timestamp_ms = raw.get("ts", 0)
+            try:
+                raw = json.loads(decrypted)
+                timestamp_ms = raw.get("ts", 0)
+            except json.JSONDecodeError:
+                raise ValueError("Invalid JSON in envelope")
+                
         return payload, nonce, timestamp_ms
 
     async def handle_beacon(self, request: web.Request) -> web.Response:
@@ -107,6 +121,46 @@ class APIHandler:
         buf.seek(0)
         return web.Response(body=buf.read(), content_type="image/png")
 
+    async def handle_ack(self, request: web.Request) -> web.Response:
+        agent_id = request.match_info["agent_id"]
+        try:
+            body = await request.read()
+            img = Image.open(io.BytesIO(body))
+            encrypted = stego.extract(img)
+            payload, nonce, timestamp_ms = self._decrypt_and_parse(encrypted)
+            
+            replay_err = self._check_replay(nonce, timestamp_ms)
+            if replay_err: return replay_err
+
+            cmd_id = payload.get("cmd_id")
+            if cmd_id:
+                await self._task_service.ack_task(agent_id, cmd_id)
+            
+            return web.Response(status=200, text="OK")
+        except Exception as exc:
+            logger.error(f"Ack failed: {exc}")
+            return web.Response(status=400, text=str(exc))
+
+    async def handle_start(self, request: web.Request) -> web.Response:
+        agent_id = request.match_info["agent_id"]
+        try:
+            body = await request.read()
+            img = Image.open(io.BytesIO(body))
+            encrypted = stego.extract(img)
+            payload, nonce, timestamp_ms = self._decrypt_and_parse(encrypted)
+
+            replay_err = self._check_replay(nonce, timestamp_ms)
+            if replay_err: return replay_err
+
+            cmd_id = payload.get("cmd_id")
+            if cmd_id:
+                await self._task_service.start_task(agent_id, cmd_id)
+
+            return web.Response(status=200, text="OK")
+        except Exception as exc:
+             logger.error(f"Start failed: {exc}")
+             return web.Response(status=400, text=str(exc))
+
     async def handle_result(self, request: web.Request) -> web.Response:
         agent_id = request.match_info["agent_id"]
         try:
@@ -120,7 +174,10 @@ class APIHandler:
             if replay_err:
                 return replay_err
 
-            cmd_id = payload["cmd_id"]
+            cmd_id = payload.get("cmd_id")
+            if not cmd_id:
+                 return web.Response(status=400, text="Missing cmd_id")
+                 
             output = payload.get("output", "")
 
             await self._task_service.submit_result(agent_id, cmd_id, output)
@@ -146,5 +203,7 @@ class APIHandler:
 def register_routes(app: web.Application, handler: APIHandler) -> None:
     app.router.add_post("/beacon", handler.handle_beacon)
     app.router.add_get("/task/{agent_id}", handler.handle_task)
+    app.router.add_post("/task/{agent_id}/ack", handler.handle_ack)
+    app.router.add_post("/task/{agent_id}/start", handler.handle_start)
     app.router.add_post("/result/{agent_id}", handler.handle_result)
     app.router.add_get("/healthz", handler.handle_health)

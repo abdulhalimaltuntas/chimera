@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"chimera-agent/beacon"
+	"chimera-agent/client"
 	"chimera-agent/config"
 	"chimera-agent/crypto"
 	"chimera-agent/executor"
-	"chimera-agent/transport"
 	"chimera-agent/worker"
 )
 
@@ -37,15 +37,26 @@ func main() {
 	}
 	log.Printf("Agent starting... ID: %s", agentID)
 
-	trans, err := transport.New(cfg)
-	if err != nil {
-		log.Fatalf("Failed to initialize transport: %v", err)
+	// Initialize Client (High-level)
+	clientCfg := client.Config{
+		ServerURL:   cfg.ServerURL,
+		AgentID:     agentID,
+		Key:         cfg.Key,
+		KeyPrev:     cfg.KeyPrev,
+		BeaconSleep: cfg.Interval, // Mapping Interval to BeaconSleep
+		CACert:      cfg.CACert,
+		Cert:        cfg.Cert,
+		KeyFile:     cfg.KeyFile,
 	}
+	c := client.New(clientCfg)
 
 	exec := executor.NewShellExecutor(524288, 5*time.Minute)
 
-	b := beacon.New(trans, cfg, agentID)
-	w := worker.New(trans, exec, agentID, cfg.Interval)
+	// Beacon uses client
+	b := beacon.New(c, cfg, agentID)
+
+	// Worker uses client
+	w := worker.New(c, exec, agentID, cfg.Interval)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

@@ -9,12 +9,16 @@ import structlog
 from aiohttp import web
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
-from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-from opentelemetry.instrumentation.aiohttp_server import AioHttpServerInstrumentor
-from opentelemetry.sdk.resources import SERVICE_NAME, Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
+try:
+    from opentelemetry import trace
+    from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+    from opentelemetry.instrumentation.aiohttp_server import AioHttpServerInstrumentor
+    from opentelemetry.sdk.resources import SERVICE_NAME, Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    HAS_OPENTELEMETRY = True
+except ImportError:
+    HAS_OPENTELEMETRY = False
 
 REQUEST_LATENCY = Histogram(
     "http_request_duration_seconds",
@@ -50,6 +54,10 @@ def configure_structlog() -> None:
     )
 
 def configure_tracing(app: web.Application) -> None:
+    if not HAS_OPENTELEMETRY:
+        logging.warning("OpenTelemetry not installed, tracing disabled")
+        return
+
     resource = Resource(attributes={
         SERVICE_NAME: "chimera-c2-server"
     })
@@ -93,7 +101,7 @@ async def observability_middleware(
         REQUEST_LATENCY.labels(method, path, status).observe(duration)
 
         logger = structlog.get_logger()
-        await logger.info(
+        logger.info(
             "request_processed",
             status=status,
             duration=duration,
@@ -106,7 +114,7 @@ async def observability_middleware(
         REQUEST_LATENCY.labels(method, path, 500).observe(duration)
         
         logger = structlog.get_logger()
-        await logger.exception("request_failed", duration=duration)
+        logger.exception("request_failed", duration=duration)
         raise e
 
 def setup_observability(app: web.Application) -> None:

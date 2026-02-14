@@ -32,7 +32,22 @@ def encrypt(plaintext: bytes, key: bytes) -> bytes:
     return data + mac
 
 
-def decrypt(blob: bytes, key: bytes) -> bytes:
+def decrypt(blob: bytes, key: bytes, fallback_keys: list[bytes] | None = None) -> bytes:
+    try:
+        return _decrypt_single(blob, key)
+    except Exception as e:
+        if not fallback_keys:
+            raise e
+            
+        for k in fallback_keys:
+            try:
+                return _decrypt_single(blob, k)
+            except Exception:
+                continue
+        raise e
+
+
+def _decrypt_single(blob: bytes, key: bytes) -> bytes:
     if len(key) != KEY_SIZE:
         raise ValueError(f"Key must be {KEY_SIZE} bytes, got {len(key)}")
     

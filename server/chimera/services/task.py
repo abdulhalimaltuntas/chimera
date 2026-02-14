@@ -29,6 +29,24 @@ class TaskService:
         
         return None
 
+    async def ack_task(self, agent_id: str, cmd_id: int) -> None:
+        success = await self._db.ack_command(cmd_id)
+        if success:
+             await self._db.update_heartbeat(agent_id)
+             await self._bus.publish("task.acked", {
+                 "agent_id": agent_id,
+                 "cmd_id": cmd_id,
+             })
+
+    async def start_task(self, agent_id: str, cmd_id: int) -> None:
+        success = await self._db.start_command(cmd_id)
+        if success:
+             await self._db.update_heartbeat(agent_id)
+             await self._bus.publish("task.started", {
+                 "agent_id": agent_id,
+                 "cmd_id": cmd_id,
+             })
+
     async def submit_result(self, agent_id: str, cmd_id: int, output: str) -> None:
         await self._db.complete_command(cmd_id, output)
         await self._db.update_heartbeat(agent_id)

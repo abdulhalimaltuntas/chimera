@@ -10,27 +10,7 @@ from chimera.database import AgentRecord
 
 
 class AgentListWidget(Vertical):
-    DEFAULT_CSS = """
-    AgentListWidget {
-        width: 38;
-        min-width: 32;
-        border: solid $accent;
-        background: $surface;
-        padding: 0 1;
-    }
-
-    AgentListWidget
-        width: 100%;
-        text-align: center;
-        color: $text;
-        text-style: bold;
-        padding: 1 0;
-    }
-
-    AgentListWidget DataTable {
-        height: 1fr;
-    }
-    """
+    DEFAULT_CSS = ""
 
     agents: reactive[list[AgentRecord]] = reactive(list, always_update=True)
 

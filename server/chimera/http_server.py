@@ -66,21 +66,7 @@ class C2Server:
 
         self._agent_service = AgentService(db, self._bus)
         self._task_service = TaskService(db, self._bus)
-
-    async def _handle_event_audit(self, event: str, data: dict[str, Any]) -> None:
-        agent_id = data.get("agent_id") or data.get("id") or "unknown"
-        await self._audit_logger.log_event(event.upper(), agent_id, data)
-
-    async def _handle_event_ui(self, event: str, data: dict[str, Any]) -> None:
-        if self._on_event:
-            
-            mapped_event = event
-            if event == "agent.created": mapped_event = "new_session"
-            elif event == "task.sent": mapped_event = "task_sent"
-            elif event == "task.result": mapped_event = "result_received"
-            elif event == "agent.heartbeat": mapped_event = "heartbeat"
-
-            await self._on_event(mapped_event, data)
+        self._runner: Optional[web.AppRunner] = None
 
         self._ssl_context = self._create_ssl_context()
 
@@ -92,7 +78,6 @@ class C2Server:
         ]
         self._app = web.Application(middlewares=middlewares)
         setup_observability(self._app)
-        self._runner: Optional[web.AppRunner] = None
         
         if not CARRIER_PATH.exists():
              generate_carrier_image()
@@ -108,6 +93,21 @@ class C2Server:
             carrier_loader=lambda: self._cached_carrier,
         )
         register_routes(self._app, self._api_handler)
+
+    async def _handle_event_audit(self, event: str, data: dict[str, Any]) -> None:
+        agent_id = data.get("agent_id") or data.get("id") or "unknown"
+        await self._audit_logger.log_event(event.upper(), agent_id, data)
+
+    async def _handle_event_ui(self, event: str, data: dict[str, Any]) -> None:
+        if self._on_event:
+            
+            mapped_event = event
+            if event == "agent.created": mapped_event = "new_session"
+            elif event == "task.sent": mapped_event = "task_sent"
+            elif event == "task.result": mapped_event = "result_received"
+            elif event == "agent.heartbeat": mapped_event = "heartbeat"
+
+            await self._on_event(mapped_event, data)
 
     def _create_ssl_context(self) -> ssl.SSLContext | None:
         if not self._config or not self._config.require_mtls:

@@ -20,27 +20,7 @@ _SEVERITY_STYLES = {
 
 
 class ConsoleLogWidget(Vertical):
-    DEFAULT_CSS = """
-    ConsoleLogWidget {
-        width: 1fr;
-        border: solid $accent;
-        background: $surface;
-        padding: 0 1;
-    }
-
-    ConsoleLogWidget
-        width: 100%;
-        text-align: center;
-        color: $text;
-        text-style: bold;
-        padding: 1 0;
-    }
-
-    ConsoleLogWidget RichLog {
-        height: 1fr;
-        scrollbar-size: 1 1;
-    }
-    """
+    DEFAULT_CSS = ""
 
     def compose(self) -> ComposeResult:
         yield Static(

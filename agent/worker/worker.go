@@ -2,25 +2,23 @@ package worker
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"log"
 	"time"
 
+	"chimera-agent/client"
 	"chimera-agent/executor"
-	"chimera-agent/transport"
 )
 
 type Worker struct {
-	t        *transport.Transport
+	client   *client.Client
 	exec     executor.Executor
 	agentID  string
 	interval time.Duration
 }
 
-func New(t *transport.Transport, exec executor.Executor, agentID string, interval time.Duration) *Worker {
+func New(c *client.Client, exec executor.Executor, agentID string, interval time.Duration) *Worker {
 	return &Worker{
-		t:        t,
+		client:   c,
 		exec:     exec,
 		agentID:  agentID,
 		interval: interval,
@@ -65,55 +63,41 @@ func (w *Worker) Run(ctx context.Context) {
 }
 
 func (w *Worker) checkTask(ctx context.Context) bool {
-	endpoint := fmt.Sprintf("task/%s", w.agentID)
-	resp, err := w.t.Request("GET", endpoint, "task", nil)
+	// 1. Fetch Task
+	task, err := w.client.FetchTask()
 	if err != nil {
+		log.Printf("[Worker] Fetch error: %v", err)
+		return false
+	}
+	if task == nil {
 		return false
 	}
 
-	if resp == nil {
-		return false
-	}
+	log.Printf("[Worker] Received task %d: %s", task.CmdID, task.Command)
 
-	var envelope struct {
-		Payload map[string]interface{} `json:"data"`
-	}
-
-	if err := json.Unmarshal(resp, &envelope); err != nil {
-		log.Printf("[Worker] Invalid envelope JSON: %v", err)
-		return false
-	}
-
-	if envelope.Payload == nil {
-		return false
-	}
-
-	cmdIDFloat, ok := envelope.Payload["cmd_id"].(float64)
-	if !ok {
-		return false
-	}
-	cmdID := int(cmdIDFloat)
-
-	command, ok := envelope.Payload["command"].(string)
-	if !ok {
-		return false
-	}
-
-	log.Printf("[Worker] Executing task %d: %s", cmdID, command)
-
-	result := w.exec.Execute(ctx, command)
-	output := result.Output
-
-	resPayload := map[string]interface{}{
-		"cmd_id": cmdID,
-		"output": output,
-	}
-
-	endpoint = fmt.Sprintf("result/%s", w.agentID)
-	if _, err := w.t.Request("POST", endpoint, "result", resPayload); err != nil {
-		log.Printf("[Worker] Failed to send result: %v", err)
+	// 2. Ack Task
+	if err := w.client.AckTask(task.CmdID); err != nil {
+		log.Printf("[Worker] Failed to ACK task %d: %v", task.CmdID, err)
+		// We could continue, but server might re-dispatch. Let's continue carefully.
 	} else {
-		log.Printf("[Worker] Result sent for task %d", cmdID)
+		log.Printf("[Worker] ACK sent for task %d", task.CmdID)
+	}
+
+	// 3. Start Task (Signal Execution)
+	if err := w.client.StartTask(task.CmdID); err != nil {
+		log.Printf("[Worker] Failed to signal START task %d: %v", task.CmdID, err)
+	} else {
+		log.Printf("[Worker] START sent for task %d", task.CmdID)
+	}
+
+	// 4. Execute
+	result := w.exec.Execute(ctx, task.Command)
+
+	// 5. Send Result
+	if err := w.client.SendResult(task.CmdID, result.Output); err != nil {
+		log.Printf("[Worker] Failed to send result for task %d: %v", task.CmdID, err)
+	} else {
+		log.Printf("[Worker] Result sent for task %d", task.CmdID)
 	}
 
 	return true

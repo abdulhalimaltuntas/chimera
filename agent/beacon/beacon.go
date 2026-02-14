@@ -7,21 +7,21 @@ import (
 	"runtime"
 	"time"
 
+	"chimera-agent/client"
 	"chimera-agent/config"
-	"chimera-agent/transport"
 )
 
 type Beacon struct {
-	t   *transport.Transport
-	cfg *config.Config
-	id  string
+	client *client.Client
+	cfg    *config.Config
+	id     string
 }
 
-func New(t *transport.Transport, cfg *config.Config, id string) *Beacon {
+func New(c *client.Client, cfg *config.Config, id string) *Beacon {
 	return &Beacon{
-		t:   t,
-		cfg: cfg,
-		id:  id,
+		client: c,
+		cfg:    cfg,
+		id:     id,
 	}
 }
 
@@ -30,28 +30,23 @@ func (b *Beacon) Run(ctx context.Context) {
 	defer ticker.Stop()
 
 	hostname, _ := os.Hostname()
+	osInfo := runtime.GOOS
 
-	payload := map[string]string{
-		"id":       b.id,
-		"hostname": hostname,
-		"os":       runtime.GOOS,
-	}
-
-	b.send(payload)
+	// Initial beacon
+	b.send(hostname, osInfo)
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			b.send(payload)
+			b.send(hostname, osInfo)
 		}
 	}
 }
 
-func (b *Beacon) send(payload interface{}) {
-	_, err := b.t.Request("POST", "beacon", "beacon", payload)
-	if err != nil {
+func (b *Beacon) send(hostname, osInfo string) {
+	if err := b.client.Beacon(hostname, osInfo); err != nil {
 		log.Printf("[Beacon] Error: %v", err)
 	} else {
 		log.Printf("[Beacon] Sent")
