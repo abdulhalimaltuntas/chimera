@@ -263,19 +263,47 @@ function start_listener() {
     fi
 
     nohup bash start_server.sh > server.log 2>&1 &
-    PID=$!
-    echo -e "${GREEN}  [+] Server started with PID $PID${NC}"
+    WRAPPER_PID=$!
+    echo -e "${GREEN}  [+] Server startup initiated...${NC}"
     echo -e "  Logs → server.log"
-    sleep 2
+    
+    # Wait loop to check for success/failure in logs
+    for i in {1..5}; do
+        if grep -q "C2 server listening" server.log; then
+            SERVER_PID=$(pgrep -f "start_server.py")
+            echo -e "${GREEN}  [+] Server is running (PID: $SERVER_PID).${NC}"
+            read -p "  Press Enter to return to menu..."
+            return
+        elif grep -q "Traceback" server.log || grep -q "Error" server.log; then
+             echo -e "${RED}  [-] Server failed to start. Check server.log:${NC}"
+             tail -n 10 server.log
+             read -p "  Press Enter to return to menu..."
+             return
+        fi
+        sleep 1
+    done
 
-    if kill -0 $PID 2>/dev/null; then
-        echo -e "${GREEN}  [+] Server is running.${NC}"
+    # Fallback check
+    if pgrep -f "start_server.py" > /dev/null; then
+        SERVER_PID=$(pgrep -f "start_server.py")
+        echo -e "${GREEN}  [+] Server is running (PID: $SERVER_PID).${NC}"
     else
-        echo -e "${RED}  [-] Server failed to start. Check server.log:${NC}"
+        echo -e "${RED}  [-] Server startup timed out or failed.${NC}"
         tail -n 5 server.log
     fi
 
     read -p "  Press Enter to return to menu..."
+}
+
+function stop_listener() {
+    echo -e "\n${BLUE}  [*] Stopping C2 Listener...${NC}"
+    if pgrep -f "start_server.py" > /dev/null; then
+        pkill -f "start_server.py"
+        echo -e "${GREEN}  [+] Server stopped.${NC}"
+    else
+        echo -e "${YELLOW}  [!] Server is not running.${NC}"
+    fi
+    sleep 1
 }
 
 function setup_tunnel() {
@@ -386,10 +414,11 @@ while true; do
     show_banner
     echo -e "  ${CYAN}1.${NC} Generate Payload (Stego Photo)"
     echo -e "  ${CYAN}2.${NC} Start Listener"
-    echo -e "  ${CYAN}3.${NC} Connect to Console"
-    echo -e "  ${CYAN}4.${NC} Setup SSH Tunnel"
-    echo -e "  ${CYAN}5.${NC} Stop All & Exit"
-    echo -e "  ${RED}6. Reset Database${NC}"
+    echo -e "  ${CYAN}3.${NC} Stop Listener"
+    echo -e "  ${CYAN}4.${NC} Connect to Console"
+    echo -e "  ${CYAN}5.${NC} Setup SSH Tunnel"
+    echo -e "  ${CYAN}6.${NC} Stop All & Exit"
+    echo -e "  ${RED}7. Reset Database${NC}"
     echo ""
     read -r -p "  Select option: " choice || break
     if [[ -z "$choice" ]]; then continue; fi
@@ -402,15 +431,18 @@ while true; do
             start_listener
             ;;
         3)
-            open_console
+            stop_listener
             ;;
         4)
-            setup_tunnel
+            open_console
             ;;
         5)
-            cleanup_exit
+            setup_tunnel
             ;;
         6)
+            cleanup_exit
+            ;;
+        7)
             reset_database
             ;;
         *)

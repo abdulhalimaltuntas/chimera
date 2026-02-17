@@ -33,6 +33,7 @@ In an era of TLS inspection and sophisticated traffic analysis, hiding *in plain
 *   **🔒 Military-Grade Encryption:** Every transaction is encrypted with **AES-256-GCM** with unique nonces, ensuring perfect forward secrecy per session key.
 *   **🛡️ Mutual TLS (mTLS):** Zero-trust networking. The verification works both ways—the agent verifies the server, and the server verifies the agent.
 *   **🚫 Anti-Replay Defense:** Built-in defenses against packet capture replay attacks using timestamped nonces.
+*   **🧠 Robust State Management:** Intelligent "Task Reaper" and Listener Health Checks prevent stale data and stuck tasks.
 *   **🖥️ Professional TUI:** A sleek, developer-friendly terminal interface for managing operations without leaving your keyboard.
 
 ---

@@ -26,12 +26,13 @@ sys .path .insert (0 ,str (Path (__file__ ).resolve ().parent /"server"))
 from chimera .database import Database ,AgentRecord ,TaskStatus 
 
 
-STYLE =Style .from_dict ({
-"prompt":"#00d7ff bold",
-"prompt.parens":"#888888",
-"prompt.agent":"#ff5f00 bold",
-"toolbar":"bg:#1c1c1c #888888",
-"toolbar.key":"bg:#1c1c1c #00d7ff bold",
+STYLE = Style.from_dict({
+    "prompt": "#00d7ff bold",
+    "prompt.parens": "#888888",
+    "prompt.agent": "#ff5f00 bold",
+    "toolbar": "bg:#1c1c1c #888888",
+    "toolbar.key": "bg:#1c1c1c #00d7ff bold",
+    "toolbar.warning": "bg:#1c1c1c #ff0000 bold",
 })
 
 
@@ -185,73 +186,105 @@ class ChimeraConsole :
                 print (f"  {C_GRAY }Type 'help' for available commands.{C_RESET }")
 
 
-    def _toolbar (self ):
-        agent_count =len (self .cached_agent_ids )
-        return HTML (
-        f"<toolbar>"
-        f" <toolbar.key>Agents:</toolbar.key> {agent_count } "
-        f" │ <toolbar.key>Tab</toolbar.key> autocomplete "
-        f" │ <toolbar.key>↑↓</toolbar.key> history "
-        f" │ <toolbar.key>Ctrl+C</toolbar.key> exit"
-        f"</toolbar>"
+    def is_server_running(self) -> bool:
+        """Check if the C2 server process is running."""
+        try:
+            import subprocess
+            # Look for start_server.py in the process list
+            subprocess.check_call(["pgrep", "-f", "start_server.py"], stdout=subprocess.DEVNULL)
+            return True
+        except subprocess.CalledProcessError:
+            return False
+
+    def _toolbar(self):
+        agent_count = len(self.cached_agent_ids)
+        server_state = ""
+        if not self.is_server_running():
+             server_state = ' <toolbar.warning>⚠️  LISTENER DOWN</toolbar.warning> │'
+
+        return HTML(
+            f"<toolbar>"
+            f"{server_state}"
+            f" <toolbar.key>Agents:</toolbar.key> {agent_count} "
+            f" │ <toolbar.key>Tab</toolbar.key> autocomplete "
+            f" │ <toolbar.key>↑↓</toolbar.key> history "
+            f" │ <toolbar.key>Ctrl+C</toolbar.key> exit"
+            f"</toolbar>"
         )
 
 
-    async def _refresh_agent_cache (self ):
-        agents =await self .db .get_all_agents ()
-        self .cached_agent_ids =[a .id for a in agents ]
+    async def _refresh_agent_cache(self):
+        agents = await self.db.get_all_agents()
+        self.cached_agent_ids = [a.id for a in agents]
 
 
-    async def _cmd_agents (self ):
-        await self ._refresh_agent_cache ()
-        agents =await self .db .get_all_agents ()
+    async def _cmd_agents(self):
+        await self._refresh_agent_cache()
+        agents = await self.db.get_all_agents()
 
-        if not agents :
-            print (f"\n  {C_YELLOW }⚠  No agents registered.{C_RESET }\n")
-            return 
-
-
-        print ()
-        print (f"  {C_CYAN }{'ID':<18} {'IP':<16} {'Hostname':<20} {'OS':<10} {'Status':<10} {'Last Seen'}{C_RESET }")
-        print (f"  {C_GRAY }{'─'*90 }{C_RESET }")
-
-        for agent in agents :
-            is_online =agent .is_online 
-            status =f"{C_GREEN }● Online{C_RESET }"if is_online else f"{C_RED }○ Offline{C_RESET }"
-            last_seen =time .strftime ("%Y-%m-%d %H:%M:%S",time .localtime (agent .last_seen ))
-            ago =self ._time_ago (agent .last_seen )
+        if not agents:
+            print(f"\n  {C_YELLOW}⚠  No agents registered.{C_RESET}\n")
+            return
 
 
-            id_display =f"{C_GREEN }{C_BOLD }{agent .id }{C_RESET }"if agent .is_new else f"{C_WHITE }{agent .id }{C_RESET }"
+        print()
+        print(f"  {C_CYAN}{'ID':<18} {'IP':<16} {'Hostname':<20} {'OS':<10} {'Status':<25} {'Last Seen'}{C_RESET}")
+        print(f"  {C_GRAY}{'─'*105}{C_RESET}")
+        
+        server_up = self.is_server_running()
 
-            print (f"  {id_display :<27} {agent .ip :<16} {agent .hostname :<20} {agent .os :<10} {status :<19} {C_GRAY }{ago }{C_RESET }")
+        for agent in agents:
+            is_online = agent.is_online
+            
+            if not server_up:
+                status = f"{C_RED}⚡ Offline (Listener Down){C_RESET}"
+            elif is_online:
+                status = f"{C_GREEN}● Online{C_RESET}"
+            else:
+                status = f"{C_RED}○ Offline{C_RESET}"
+                
+            last_seen = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(agent.last_seen))
+            ago = self._time_ago(agent.last_seen)
 
-        print (f"\n  {C_GRAY }Total: {len (agents )} agent(s){C_RESET }\n")
 
-    async def _cmd_info (self ,agent_id :str ):
-        agent =await self .db .get_agent (agent_id )
-        if not agent :
-            print (f"  {C_RED }✗ Agent '{agent_id }' not found.{C_RESET }")
-            return 
+            id_display = f"{C_GREEN}{C_BOLD}{agent.id}{C_RESET}" if agent.is_new else f"{C_WHITE}{agent.id}{C_RESET}"
 
-        is_online =agent .is_online 
-        status =f"{C_GREEN }● Online{C_RESET }"if is_online else f"{C_RED }○ Offline{C_RESET }"
-        first_seen =time .strftime ("%Y-%m-%d %H:%M:%S",time .localtime (agent .first_seen ))
-        last_seen =time .strftime ("%Y-%m-%d %H:%M:%S",time .localtime (agent .last_seen ))
+            print(f"  {id_display:<27} {agent.ip:<16} {agent.hostname:<20} {agent.os:<10} {status:<34} {C_GRAY}{ago}{C_RESET}")
 
-        queue_depth =await self .db .get_queue_depth (agent_id )
+        print(f"\n  {C_GRAY}Total: {len(agents)} agent(s){C_RESET}\n")
 
-        print (f"""
-  {C_CYAN }╔══ Agent Details ═══════════════════════════════╗{C_RESET }
-  {C_GRAY }│{C_RESET }  ID:         {C_WHITE }{agent .id }{C_RESET }
-  {C_GRAY }│{C_RESET }  Status:     {status }
-  {C_GRAY }│{C_RESET }  IP:         {C_WHITE }{agent .ip }{C_RESET }
-  {C_GRAY }│{C_RESET }  Hostname:   {C_WHITE }{agent .hostname }{C_RESET }
-  {C_GRAY }│{C_RESET }  OS:         {C_WHITE }{agent .os }{C_RESET }
-  {C_GRAY }│{C_RESET }  First Seen: {C_WHITE }{first_seen }{C_RESET }
-  {C_GRAY }│{C_RESET }  Last Seen:  {C_WHITE }{last_seen } ({self ._time_ago (agent .last_seen )}){C_RESET }
-  {C_GRAY }│{C_RESET }  Queue:      {C_WHITE }{queue_depth } pending task(s){C_RESET }
-  {C_CYAN }╚═══════════════════════════════════════════════╝{C_RESET }
+    async def _cmd_info(self, agent_id: str):
+        agent = await self.db.get_agent(agent_id)
+        if not agent:
+            print(f"  {C_RED}✗ Agent '{agent_id}' not found.{C_RESET}")
+            return
+
+        is_online = agent.is_online
+        server_up = self.is_server_running()
+
+        if not server_up:
+            status = f"{C_RED}⚡ Offline (Listener Down){C_RESET}"
+        elif is_online:
+            status = f"{C_GREEN}● Online{C_RESET}"
+        else:
+            status = f"{C_RED}○ Offline{C_RESET}"
+            
+        first_seen = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(agent.first_seen))
+        last_seen = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(agent.last_seen))
+
+        queue_depth = await self.db.get_queue_depth(agent_id)
+
+        print(f"""
+  {C_CYAN}╔══ Agent Details ═══════════════════════════════╗{C_RESET}
+  {C_GRAY}│{C_RESET}  ID:         {C_WHITE}{agent.id}{C_RESET}
+  {C_GRAY}│{C_RESET}  Status:     {status}
+  {C_GRAY}│{C_RESET}  IP:         {C_WHITE}{agent.ip}{C_RESET}
+  {C_GRAY}│{C_RESET}  Hostname:   {C_WHITE}{agent.hostname}{C_RESET}
+  {C_GRAY}│{C_RESET}  OS:         {C_WHITE}{agent.os}{C_RESET}
+  {C_GRAY}│{C_RESET}  First Seen: {C_WHITE}{first_seen}{C_RESET}
+  {C_GRAY}│{C_RESET}  Last Seen:  {C_WHITE}{last_seen} ({self._time_ago(agent.last_seen)}){C_RESET}
+  {C_GRAY}│{C_RESET}  Queue:      {C_WHITE}{queue_depth} pending task(s){C_RESET}
+  {C_CYAN}╚═══════════════════════════════════════════════╝{C_RESET}
 """)
 
     async def _cmd_results (self ,agent_id :Optional [str ]=None ,limit :int =10 ):
