@@ -362,6 +362,26 @@ function cleanup_exit() {
 }
 
 
+
+function reset_database() {
+    echo -e "\n${RED}  ╔══ DANGER ZONE ═══════════════════════════════════╗${NC}"
+    echo -e "  ${GRAY}║${NC}  This will DELETE ALL AGENTS and TASKS."
+    echo -e "  ${GRAY}║${NC}  Active connections will be dropped."
+    echo -e "  ${RED}╚═══════════════════════════════════════════════════╝${NC}"
+    echo ""
+    read -p "  Are you absolutely sure? [type 'YES' to confirm]: " confirm
+    
+    if [[ "$confirm" == "YES" ]]; then
+        echo -e "\n${BLUE}  [*] Resetting database...${NC}"
+        PYTHONPATH=server ./.venv/bin/python3 server/reset_db.py
+        echo -e "${GREEN}  [+] Database reset complete.${NC}"
+    else
+        echo -e "\n${YELLOW}  [!] Operation cancelled.${NC}"
+    fi
+    
+    read -p "  Press Enter to return..."
+}
+
 while true; do
     show_banner
     echo -e "  ${CYAN}1.${NC} Generate Payload (Stego Photo)"
@@ -369,6 +389,7 @@ while true; do
     echo -e "  ${CYAN}3.${NC} Connect to Console"
     echo -e "  ${CYAN}4.${NC} Setup SSH Tunnel"
     echo -e "  ${CYAN}5.${NC} Stop All & Exit"
+    echo -e "  ${RED}6. Reset Database${NC}"
     echo ""
     read -r -p "  Select option: " choice || break
     if [[ -z "$choice" ]]; then continue; fi
@@ -388,6 +409,9 @@ while true; do
             ;;
         5)
             cleanup_exit
+            ;;
+        6)
+            reset_database
             ;;
         *)
             echo -e "  ${RED}Invalid option.${NC}"

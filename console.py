@@ -69,6 +69,7 @@ HELP_TEXT =f"""
   {C_GREEN }  info <ID>         {C_GRAY }│{C_WHITE } Show detailed agent info        {C_RESET }
   {C_GREEN }  clear             {C_GRAY }│{C_WHITE } Clear screen                    {C_RESET }
   {C_GREEN }  help              {C_GRAY }│{C_WHITE } Show this help                  {C_RESET }
+  {C_GREEN }  reset_db          {C_GRAY }│{C_WHITE } Reset/Clear database            {C_RESET }
   {C_GREEN }  exit / quit       {C_GRAY }│{C_WHITE } Return to main menu             {C_RESET }
   {C_CYAN }╚══════════════════════════════════════════════════╝{C_RESET }
 """
@@ -98,13 +99,13 @@ class DynamicAgentCompleter (Completer ):
 
         if len (words )==0 :
 
-            for cmd in ["agents","list","interact","results","info","clear","help","exit","quit"]:
+            for cmd in ["agents","list","interact","results","info","clear","reset_db","help","exit","quit"]:
                 yield Completion (cmd ,start_position =0 )
             return 
 
         if len (words )==1 :
             word =words [0 ]
-            for cmd in ["agents","list","interact","results","info","clear","help","exit","quit"]:
+            for cmd in ["agents","list","interact","results","info","clear","reset_db","help","exit","quit"]:
                 if cmd .startswith (word ):
                     yield Completion (cmd ,start_position =-len (word ))
             return 
@@ -175,6 +176,8 @@ class ChimeraConsole :
             elif cmd =="clear":
                 print ("\033[2J\033[H",end ="")
                 print (BANNER )
+            elif cmd =="reset_db":
+                await self._cmd_reset_db(session)
             elif cmd =="help":
                 print (HELP_TEXT )
             else :
@@ -451,7 +454,39 @@ class ChimeraConsole :
 
 
 
-async def main ():
+
+    async def _cmd_reset_db(self, session: PromptSession):
+        print(f"\n{C_RED}  ╔══ DANGER ZONE ═══════════════════════════════════╗{C_RESET}")
+        print(f"  {C_GRAY}║{C_RESET}  This will DELETE ALL AGENTS and TASKS.")
+        print(f"  {C_GRAY}║{C_RESET}  Active connections will be dropped.")
+        print(f"{C_RED}  ╚═══════════════════════════════════════════════════╝{C_RESET}\n")
+
+        try:
+            confirm = await session.prompt_async(HTML(f"<prompt>Type 'YES' to confirm</prompt> ➤ "))
+        except (EOFError, KeyboardInterrupt):
+            print(f"\n  {C_YELLOW}Cancelled.{C_RESET}")
+            return
+
+        if confirm == "YES":
+             try:
+                 import sys
+                 sys.path.insert(0, str(Path(__file__).resolve().parent / "server"))
+                 # We need to import the async function
+                 from reset_db import reset_database
+                 
+                 print(f"  {C_BLUE}[*] Resetting database...{C_RESET}")
+                 await reset_database()
+                 
+                 # Clear local cache immediately
+                 self.cached_agent_ids = []
+                 print(f"  {C_GREEN}[+] Database reset complete.{C_RESET}")
+             except Exception as e:
+                 print(f"  {C_RED}✗ Failed to reset database: {e}{C_RESET}")
+        else:
+             print(f"  {C_YELLOW}⚠  Operation cancelled.{C_RESET}")
+
+
+async def main():
     db_path =Path ("chimera.db").resolve ()
     if not db_path .exists ():
         print (f"  {C_RED }✗ Database not found at {db_path }{C_RESET }")
