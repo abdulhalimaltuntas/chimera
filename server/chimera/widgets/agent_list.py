@@ -1,38 +1,38 @@
-from __future__ import annotations
+from __future__ import annotations 
 
-from textual.app import ComposeResult
-from textual.reactive import reactive
-from textual.widgets import DataTable, Static
-from textual.containers import Vertical
-from rich.text import Text
+from textual .app import ComposeResult 
+from textual .reactive import reactive 
+from textual .widgets import DataTable ,Static 
+from textual .containers import Vertical 
+from rich .text import Text 
 
-from chimera.database import AgentRecord
+from chimera .database import AgentRecord 
 
 
-class AgentListWidget(Vertical):
-    DEFAULT_CSS = ""
+class AgentListWidget (Vertical ):
+    DEFAULT_CSS =""
 
-    agents: reactive[list[AgentRecord]] = reactive(list, always_update=True)
+    agents :reactive [list [AgentRecord ]]=reactive (list ,always_update =True )
 
-    def compose(self) -> ComposeResult:
-        yield Static("🐉 [bold cyan]AGENTS[/bold cyan]", id="agent-header")
-        table = DataTable(id="agent-table", zebra_stripes=True, cursor_type="row")
-        table.add_columns("Host", "IP", "Status")
-        yield table
+    def compose (self )->ComposeResult :
+        yield Static ("🐉 [bold cyan]AGENTS[/bold cyan]",id ="agent-header")
+        table =DataTable (id ="agent-table",zebra_stripes =True ,cursor_type ="row")
+        table .add_columns ("Host","IP","Status")
+        yield table 
 
-    def watch_agents(self, agents: list[AgentRecord]) -> None:
-        table: DataTable = self.query_one("#agent-table", DataTable)
-        table.clear()
-        for agent in agents:
-            status = self._status_label(agent)
-            hostname = Text(agent.hostname, style="bold white")
-            ip_text = Text(agent.ip, style="dim white")
-            table.add_row(hostname, ip_text, status, key=agent.id)
+    def watch_agents (self ,agents :list [AgentRecord ])->None :
+        table :DataTable =self .query_one ("#agent-table",DataTable )
+        table .clear ()
+        for agent in agents :
+            status =self ._status_label (agent )
+            hostname =Text (agent .hostname ,style ="bold white")
+            ip_text =Text (agent .ip ,style ="dim white")
+            table .add_row (hostname ,ip_text ,status ,key =agent .id )
 
-    @staticmethod
-    def _status_label(agent: AgentRecord) -> Text:
-        if agent.is_new and agent.is_online:
-            return Text("● NEW", style="bold blink green")
-        if agent.is_online:
-            return Text("● ONLINE", style="bold green")
-        return Text("○ OFFLINE", style="dim white")
+    @staticmethod 
+    def _status_label (agent :AgentRecord )->Text :
+        if agent .is_new and agent .is_online :
+            return Text ("● NEW",style ="bold blink green")
+        if agent .is_online :
+            return Text ("● ONLINE",style ="bold green")
+        return Text ("○ OFFLINE",style ="dim white")

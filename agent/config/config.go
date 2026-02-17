@@ -10,7 +10,7 @@ import (
 
 type Config struct {
 	ServerURL       string        `json:"server_url"`
-	AgentID         string        `json:"agent_id"` // Optional: static AgentID
+	AgentID         string        `json:"agent_id"` 
 	BeaconInterval  time.Duration `json:"beacon_interval"`
 	RequestTimeout  time.Duration `json:"request_timeout"`
 	ShutdownTimeout time.Duration `json:"shutdown_timeout"`
@@ -19,13 +19,13 @@ type Config struct {
 	Cert            string        `json:"cert"`
 	KeyFile         string        `json:"key_file"`
 
-	// Content fields for embedded certs
+	
 	CACertContent string
 	CertContent   string
 	KeyContent    string
 }
 
-// Global variables set via -ldflags
+
 var (
 	CompiledServerURL string
 	CompiledAgentID   string
@@ -37,10 +37,10 @@ var (
 func Load() (*Config, error) {
 	serverURL := os.Getenv("CHIMERA_SERVER")
 	if CompiledServerURL != "" {
-		serverURL = CompiledServerURL // Ldflags take precedence for standalone payload
+		serverURL = CompiledServerURL 
 	}
 	if serverURL == "" {
-		serverURL = "https://127.0.0.1:8443" // Default to HTTPS
+		serverURL = "https://127.0.0.1:8443" 
 	}
 
 	interval := 5 * time.Second
@@ -57,10 +57,10 @@ func Load() (*Config, error) {
 		agentID = CompiledAgentID
 	}
 
-	// Defaults for new fields
+	
 	reqTimeout := 30 * time.Second
 	shutdownTimeout := 10 * time.Second
-	maxBufferSize := 1024 * 1024 // 1MB
+	maxBufferSize := 1024 * 1024 
 
 	if raw := os.Getenv("CHIMERA_TIMEOUT"); raw != "" {
 		if parsed, err := time.ParseDuration(raw); err == nil {
@@ -74,14 +74,14 @@ func Load() (*Config, error) {
 	keyFile := os.Getenv("CHIMERA_CLIENT_KEY")
 	caCert := os.Getenv("CHIMERA_CA_CERT")
 
-	// If using compiled certs, we don't need env vars
+	
 	if CompiledCert != "" && CompiledKey != "" && CompiledCACert != "" {
 		slog.Info("Using embedded certificates")
 	} else if cert == "" || keyFile == "" {
 		return nil, fmt.Errorf("mTLS required: CHIMERA_CLIENT_CERT and CHIMERA_CLIENT_KEY must be set (or compiled in)")
 	}
 
-	// Helper to decode B64 if present
+	
 	decode := func(s string) string {
 		if s == "" {
 			return ""

@@ -32,7 +32,7 @@ func (b *Beacon) Run(ctx context.Context) {
 	hostname, _ := os.Hostname()
 	osInfo := runtime.GOOS
 
-	// Initial beacon
+	
 	b.send(hostname, osInfo)
 
 	for {

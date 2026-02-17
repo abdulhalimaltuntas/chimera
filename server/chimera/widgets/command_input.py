@@ -1,15 +1,15 @@
-from __future__ import annotations
+from __future__ import annotations 
 
-from dataclasses import dataclass
+from dataclasses import dataclass 
 
-from textual.app import ComposeResult
-from textual.message import Message
-from textual.widgets import Input, Static
-from textual.containers import Vertical
+from textual .app import ComposeResult 
+from textual .message import Message 
+from textual .widgets import Input ,Static 
+from textual .containers import Vertical 
 
 
-class CommandInputWidget(Vertical):
-    DEFAULT_CSS = """
+class CommandInputWidget (Vertical ):
+    DEFAULT_CSS ="""
     CommandInputWidget {
         height: auto;
         max-height: 5;
@@ -26,18 +26,18 @@ class CommandInputWidget(Vertical):
     }
     """
 
-    @dataclass
-    class CommandSubmitted(Message):
-        command: str
+    @dataclass 
+    class CommandSubmitted (Message ):
+        command :str 
 
-    def compose(self) -> ComposeResult:
-        yield Input(
-            placeholder="Type a command… (help for usage)",
-            id="cmd-input",
+    def compose (self )->ComposeResult :
+        yield Input (
+        placeholder ="Type a command… (help for usage)",
+        id ="cmd-input",
         )
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        raw = event.value.strip()
-        if raw:
-            self.post_message(self.CommandSubmitted(command=raw))
-            event.input.value = ""
+    def on_input_submitted (self ,event :Input .Submitted )->None :
+        raw =event .value .strip ()
+        if raw :
+            self .post_message (self .CommandSubmitted (command =raw ))
+            event .input .value =""

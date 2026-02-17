@@ -63,7 +63,7 @@ func (w *Worker) Run(ctx context.Context) {
 }
 
 func (w *Worker) checkTask(ctx context.Context) bool {
-	// 1. Fetch Task
+	
 	task, err := w.client.FetchTask()
 	if err != nil {
 		slog.Error("Worker fetch error", "error", err)
@@ -75,25 +75,25 @@ func (w *Worker) checkTask(ctx context.Context) bool {
 
 	slog.Info("Received task", "cmd_id", task.CmdID, "command", task.Command)
 
-	// 2. Ack Task
+	
 	if err := w.client.AckTask(task.CmdID); err != nil {
 		slog.Error("Worker failed to ACK task", "cmd_id", task.CmdID, "error", err)
-		// We could continue, but server might re-dispatch. Let's continue carefully.
+		
 	} else {
 		slog.Debug("ACK sent", "cmd_id", task.CmdID)
 	}
 
-	// 3. Start Task (Signal Execution)
+	
 	if err := w.client.StartTask(task.CmdID); err != nil {
 		slog.Error("Worker failed to signal START task", "cmd_id", task.CmdID, "error", err)
 	} else {
 		slog.Debug("START sent", "cmd_id", task.CmdID)
 	}
 
-	// 4. Execute
+	
 	result := w.exec.Execute(ctx, task.Command)
 
-	// 5. Send Result
+	
 	if err := w.client.SendResult(task.CmdID, result.Output); err != nil {
 		slog.Error("Worker failed to send result", "cmd_id", task.CmdID, "error", err)
 	} else {

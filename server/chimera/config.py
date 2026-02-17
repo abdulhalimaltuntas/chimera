@@ -1,42 +1,42 @@
-from __future__ import annotations
+from __future__ import annotations 
 
-import os
-import sys
-from dataclasses import dataclass, field
-from pathlib import Path
-
-
-def _require_env(name: str) -> str:
-    value = os.environ.get(name, "")
-    if not value:
-        print(f"FATAL: environment variable {name} is required", file=sys.stderr)
-        sys.exit(1)
-    return value
+import os 
+import sys 
+from dataclasses import dataclass ,field 
+from pathlib import Path 
 
 
-@dataclass(frozen=True)
-class ServerConfig:
-    host: str = field(default_factory=lambda: os.environ.get("CHIMERA_HOST", "0.0.0.0"))
-    port: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_PORT", "8443")))
-    db_path: Path = field(default_factory=lambda: Path(os.environ.get(
-        "CHIMERA_DB_PATH",
-        str(Path(__file__).resolve().parent.parent / "chimera.db"),
+def _require_env (name :str )->str :
+    value =os .environ .get (name ,"")
+    if not value :
+        print (f"FATAL: environment variable {name } is required",file =sys .stderr )
+        sys .exit (1 )
+    return value 
+
+
+@dataclass (frozen =True )
+class ServerConfig :
+    host :str =field (default_factory =lambda :os .environ .get ("CHIMERA_HOST","0.0.0.0"))
+    port :int =field (default_factory =lambda :int (os .environ .get ("CHIMERA_PORT","8443")))
+    db_path :Path =field (default_factory =lambda :Path (os .environ .get (
+    "CHIMERA_DB_PATH",
+    str (Path (__file__ ).resolve ().parent .parent /"chimera.db"),
     )))
-    lease_timeout_s: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_LEASE_TIMEOUT_S", "30")))
-    max_attempts: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_MAX_ATTEMPTS", "3")))
-    rate_limit_rps: float = field(default_factory=lambda: float(os.environ.get("CHIMERA_RATE_LIMIT_RPS", "60")))
-    nonce_cache_size: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_NONCE_CACHE_SIZE", "10000")))
-    max_payload_bytes: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_MAX_PAYLOAD_BYTES", "1048576")))
-    max_output_bytes: int = field(default_factory=lambda: int(os.environ.get("CHIMERA_MAX_OUTPUT_BYTES", "524288")))
-    protocol_version: int = 1
-    enable_legacy_protocol: bool = field(default_factory=lambda: os.environ.get("CHIMERA_LEGACY_PROTOCOL", "0") == "1")
-    command_allowlist: list[str] = field(default_factory=lambda: [
-        x.strip() for x in os.environ.get("CHIMERA_COMMAND_ALLOWLIST", "").split(",") if x.strip()
+    lease_timeout_s :int =field (default_factory =lambda :int (os .environ .get ("CHIMERA_LEASE_TIMEOUT_S","30")))
+    max_attempts :int =field (default_factory =lambda :int (os .environ .get ("CHIMERA_MAX_ATTEMPTS","3")))
+    rate_limit_rps :float =field (default_factory =lambda :float (os .environ .get ("CHIMERA_RATE_LIMIT_RPS","60")))
+    nonce_cache_size :int =field (default_factory =lambda :int (os .environ .get ("CHIMERA_NONCE_CACHE_SIZE","10000")))
+    max_payload_bytes :int =field (default_factory =lambda :int (os .environ .get ("CHIMERA_MAX_PAYLOAD_BYTES","1048576")))
+    max_output_bytes :int =field (default_factory =lambda :int (os .environ .get ("CHIMERA_MAX_OUTPUT_BYTES","524288")))
+    protocol_version :int =1 
+    enable_legacy_protocol :bool =field (default_factory =lambda :os .environ .get ("CHIMERA_LEGACY_PROTOCOL","0")=="1")
+    command_allowlist :list [str ]=field (default_factory =lambda :[
+    x .strip ()for x in os .environ .get ("CHIMERA_COMMAND_ALLOWLIST","").split (",")if x .strip ()
     ])
-    command_denylist: list[str] = field(default_factory=lambda: [
-        x.strip() for x in os.environ.get("CHIMERA_COMMAND_DENYLIST", "").split(",") if x.strip()
+    command_denylist :list [str ]=field (default_factory =lambda :[
+    x .strip ()for x in os .environ .get ("CHIMERA_COMMAND_DENYLIST","").split (",")if x .strip ()
     ])
-    ca_cert: Path | None = field(default_factory=lambda: Path(os.environ["CHIMERA_CA_CERT"]) if "CHIMERA_CA_CERT" in os.environ else None)
-    server_cert: Path | None = field(default_factory=lambda: Path(os.environ["CHIMERA_SERVER_CERT"]) if "CHIMERA_SERVER_CERT" in os.environ else None)
-    server_key: Path | None = field(default_factory=lambda: Path(os.environ["CHIMERA_SERVER_KEY"]) if "CHIMERA_SERVER_KEY" in os.environ else None)
-    require_mtls: bool = field(default_factory=lambda: os.environ.get("CHIMERA_REQUIRE_MTLS", "0") == "1")
+    ca_cert :Path |None =field (default_factory =lambda :Path (os .environ ["CHIMERA_CA_CERT"])if "CHIMERA_CA_CERT"in os .environ else None )
+    server_cert :Path |None =field (default_factory =lambda :Path (os .environ ["CHIMERA_SERVER_CERT"])if "CHIMERA_SERVER_CERT"in os .environ else None )
+    server_key :Path |None =field (default_factory =lambda :Path (os .environ ["CHIMERA_SERVER_KEY"])if "CHIMERA_SERVER_KEY"in os .environ else None )
+    require_mtls :bool =field (default_factory =lambda :os .environ .get ("CHIMERA_REQUIRE_MTLS","0")=="1")

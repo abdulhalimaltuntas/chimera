@@ -69,7 +69,7 @@ func run() error {
 
 	slog.Info("Agent starting", "id", agentID, "server", cfg.ServerURL)
 
-	// Initialize Client (High-level)
+	
 	clientCfg := client.Config{
 		ServerURL:      cfg.ServerURL,
 		AgentID:        agentID,
@@ -81,16 +81,16 @@ func run() error {
 		CACertContent:  cfg.CACertContent,
 		CertContent:    cfg.CertContent,
 		KeyContent:     cfg.KeyContent,
-		HTTPClient:     nil, // LET client.New initialize it
+		HTTPClient:     nil, 
 	}
 	c := client.New(clientCfg)
 
 	exec := executor.NewShellExecutor(cfg.MaxBufferSize, 5*time.Minute)
 
-	// Beacon uses client
+	
 	b := beacon.New(c, cfg, agentID)
 
-	// Worker uses client
+	
 	w := worker.New(c, exec, agentID, cfg.BeaconInterval)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -122,7 +122,7 @@ func run() error {
 
 	cancel()
 
-	// Wait for shutdown with timeout
+	
 	done := make(chan struct{})
 	go func() {
 		wg.Wait()

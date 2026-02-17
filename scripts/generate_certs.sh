@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-# Directory for certs
+
 CERT_DIR="certs"
 mkdir -p "$CERT_DIR"
 cd "$CERT_DIR"
